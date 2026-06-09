@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+<title>Better Timer</title>
+<style>
+  /* ============ Theme tokens (dark default; light overrides) ============ */
+  /* All themes use near-max-contrast --text and a clearly-readable --muted
+     (enforced by a contrast test). --placeholder stays a touch dimmer than real
+     text so it still reads as a placeholder, but remains legible. */
+  :root{ /* Dark (default) */
+    --bg:#0d1117; --surface:#161b22; --surface-2:#1f2630; --surface-3:#2b333f;
+    --border:#3a414c; --text:#f4f8ff; --muted:#c6cfdc; --placeholder:#aab4c2;
+    --accent:#6aa3ff; --danger:#ff7080; --ok:#46d07a; --shadow:0 10px 40px rgba(0,0,0,.5);
+    --radius:14px;
+  }
+  html[data-theme="light"]{
+    --bg:#f6f8fb; --surface:#ffffff; --surface-2:#eef1f7; --surface-3:#e2e7f0;
+    --border:#d2d9e4; --text:#0d1520; --muted:#414b5c; --placeholder:#6f7888;
+    --accent:#2f6bff; --danger:#cf2c38; --ok:#0a8a4f; --shadow:0 10px 34px rgba(20,30,60,.12);
+  }
+  html[data-theme="midnight"]{
+    --bg:#080c24; --surface:#121838; --surface-2:#1a2350; --surface-3:#27316b;
+    --border:#39427a; --text:#f1f4ff; --muted:#c3ccf2; --placeholder:#9aa5d8;
+    --accent:#93a8ff; --danger:#ff8098; --ok:#5ce39a; --shadow:0 10px 40px rgba(0,0,0,.6);
+  }
+  html[data-theme="contrast"]{ /* maximum contrast */
+    --bg:#000000; --surface:#0b0b0b; --surface-2:#161616; --surface-3:#242424;
+    --border:#5a5a5a; --text:#ffffff; --muted:#ededed; --placeholder:#c4c4c4;
+    --accent:#ffd60a; --danger:#ff5252; --ok:#00e676; --shadow:0 10px 40px rgba(0,0,0,.8);
+  }
+  html[data-theme="ocean"]{
+    --bg:#052330; --surface:#0b3a4c; --surface-2:#114b61; --surface-3:#175d78;
+    --border:#27708a; --text:#ecffff; --muted:#bce6f1; --placeholder:#8cc4d3;
+    --accent:#34d8ee; --danger:#ff8088; --ok:#46e0b0; --shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  html[data-theme="forest"]{
+    --bg:#08200f; --surface:#0f3520; --surface-2:#16462b; --surface-3:#1d5836;
+    --border:#2a6b43; --text:#edfdf2; --muted:#b9e6c8; --placeholder:#86c39b;
+    --accent:#3fdf9c; --danger:#ff8088; --ok:#86efac; --shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  html[data-theme="sunset"]{
+    --bg:#2a1014; --surface:#3d1920; --surface-2:#50232b; --surface-3:#642e37;
+    --border:#7a3744; --text:#fff2f1; --muted:#f2c6c1; --placeholder:#d09f9a;
+    --accent:#ff9a5c; --danger:#ff6b78; --ok:#ffd166; --shadow:0 10px 40px rgba(0,0,0,.55);
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; }
+  body{
+    background:var(--bg); color:var(--text); min-height:100%;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased; display:flex; flex-direction:column;
+    transition:background .25s, color .25s;
+  }
+  button{ font-family:inherit; cursor:pointer; color:inherit; }
+  input,textarea{ font-family:inherit; }
+  ::placeholder{ color:var(--placeholder); opacity:1; font-style:italic; }
+
+  /* ============ App bar ============ */
+  header.app-bar{
+    display:flex; align-items:center; gap:10px; padding:12px 16px;
+    border-bottom:1px solid var(--border); background:var(--surface);
+    position:sticky; top:0; z-index:20;
+  }
+  header.app-bar h1{ font-size:1.05rem; margin:0; letter-spacing:.3px; white-space:nowrap; }
+  header.app-bar .spacer{ flex:1; }
+  .segmented{ display:inline-flex; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .segmented button{ border:none; background:transparent; padding:8px 10px; font-size:.8rem; color:var(--muted); min-height:38px; display:flex; align-items:center; gap:4px; }
+  .segmented button[aria-pressed="true"]{ background:var(--accent); color:#fff; }
+  .ghost-icon{ background:transparent; border:1px solid var(--border); border-radius:10px; width:40px; height:40px; font-size:1.05rem; display:flex; align-items:center; justify-content:center; }
+  .ghost-icon:hover{ border-color:var(--accent); }
+
+  main{ flex:1; width:100%; max-width:720px; margin:0 auto; padding:20px 16px 40px; }
+
+  .btn{ border:1px solid var(--border); border-radius:11px; padding:12px 16px; font-size:.92rem; font-weight:600; background:var(--surface-2); min-height:44px; }
+  .btn:hover{ border-color:var(--accent); }
+  .btn.primary{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.block{ width:100%; }
+  .btn.subtle{ background:transparent; border-color:transparent; color:var(--muted); font-weight:500; }
+  .btn.subtle:hover{ color:var(--danger); }
+  .btn.dashed{ background:transparent; border-style:dashed; color:var(--muted); }
+  .btn.dashed:hover{ color:var(--accent); }
+
+  .section-head{ display:flex; align-items:center; margin:0 0 14px; }
+  .section-head h2{ font-size:.76rem; margin:0; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:1.2px; }
+  .section-head .spacer{ flex:1; }
+
+  /* ============ Library ============ */
+  .plan-list{ display:flex; flex-direction:column; gap:12px; }
+  .plan-card{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; display:flex; align-items:center; gap:14px; cursor:pointer; transition:transform .08s, border-color .15s; }
+  .plan-card:hover{ border-color:var(--accent); transform:translateY(-1px); }
+  .plan-card .name{ font-size:1.08rem; font-weight:700; }
+  .plan-card .meta{ color:var(--muted); font-size:.82rem; margin-top:3px; }
+  .plan-card .swatches{ display:flex; gap:4px; margin-top:9px; }
+  .plan-card .swatches span{ height:6px; border-radius:3px; flex:1 1 0; max-width:42px; }
+  .plan-card .info{ flex:1; min-width:0; }
+  .plan-card .edit{ background:transparent; border:none; color:var(--muted); font-size:1.1rem; padding:10px; border-radius:8px; }
+  .plan-card .edit:hover{ color:var(--text); background:var(--surface-2); }
+  .empty{ color:var(--muted); text-align:center; padding:48px 12px; line-height:1.7; }
+  .lib-footer{ display:flex; justify-content:center; gap:18px; margin-top:30px; }
+  .lib-footer button{ background:none; border:none; color:var(--muted); font-size:.85rem; padding:8px; }
+  .lib-footer button:hover{ color:var(--accent); }
+
+  /* ============ Editor ============ */
+  .editor-bar{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .back-btn{ background:transparent; border:none; color:var(--text); font-size:.98rem; display:flex; align-items:center; gap:6px; padding:8px 4px; font-weight:600; }
+  .back-btn:hover{ color:var(--accent); }
+  .plan-name-input{ width:100%; background:var(--surface); border:1px solid var(--border); border-radius:12px; color:var(--text); font-size:1.3rem; font-weight:800; padding:14px 14px; margin-bottom:18px; }
+  .plan-name-input:focus{ outline:none; border-color:var(--accent); }
+  .editor-total{ color:var(--muted); font-size:.82rem; font-weight:600; margin:-8px 2px 16px; }
+
+  .repeater{ background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px; margin-bottom:14px; }
+  .repeater-head{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .repeater-head .rep-label{ font-size:.8rem; color:var(--muted); font-weight:700; letter-spacing:.5px; display:flex; align-items:center; gap:6px; }
+  .stepper{ display:inline-flex; align-items:center; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  .stepper button{ border:none; background:transparent; width:34px; height:34px; font-size:1.1rem; color:var(--text); }
+  .stepper button:hover{ background:var(--surface-3); }
+  .stepper .val{ min-width:28px; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+  .repeater-head .spacer{ flex:1; }
+  .skip-last{ display:inline-flex; align-items:center; gap:6px; font-size:.74rem; color:var(--muted); cursor:pointer; user-select:none; }
+  .skip-last input{ width:16px; height:16px; accent-color:var(--accent); }
+  .rep-up,.rep-down,.rep-del{ background:transparent; border:none; color:var(--muted); font-size:.95rem; padding:8px; border-radius:8px; }
+  .rep-up:hover,.rep-down:hover{ color:var(--accent); }
+  .rep-del:hover{ color:var(--danger); }
+  .new-rep-zone{ display:none; }
+  body.dragging .new-rep-zone{ display:flex; align-items:center; justify-content:center; min-height:52px; margin:8px 0 2px; border:2px dashed var(--border); border-radius:12px; color:var(--muted); font-size:.82rem; font-weight:600; }
+  body.dragging .new-rep-zone.hot{ border-color:var(--accent); color:var(--accent); }
+
+  .comp-list{ display:flex; flex-direction:column; gap:10px; min-height:14px; }
+  .comp{ background:var(--surface-2); border:1px solid var(--border); border-left-width:5px; border-radius:11px; padding:10px 10px 10px 8px; display:flex; align-items:flex-start; gap:8px; }
+  .comp.dragging{ opacity:.35; }
+  .drag-handle{ flex:0 0 auto; cursor:grab; color:var(--muted); font-size:1.15rem; padding:6px 4px; touch-action:none; user-select:none; align-self:center; }
+  .drag-handle:active{ cursor:grabbing; }
+  .comp-main{ flex:1; min-width:0; display:flex; flex-direction:column; gap:7px; }
+  .comp-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .comp input.f-title{ flex:1; min-width:120px; background:var(--surface); border:1px solid var(--border); border-radius:9px; color:var(--text); padding:10px; font-size:.95rem; font-weight:600; }
+  .comp textarea.f-desc{ width:100%; background:var(--surface); border:1px solid var(--border); border-radius:9px; color:var(--text); padding:9px 10px; font-size:.88rem; resize:vertical; min-height:34px; }
+  .comp input:focus,.comp textarea:focus{ outline:none; border-color:var(--accent); }
+  .chip{ display:inline-flex; align-items:center; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:9px 12px; font-size:.85rem; font-weight:600; min-height:40px; }
+  .chip:hover{ border-color:var(--accent); }
+  .swatch-btn{ width:30px; height:30px; border-radius:8px; border:2px solid rgba(255,255,255,.25); flex:0 0 auto; }
+  .comp-del{ background:transparent; border:none; color:var(--muted); font-size:1rem; padding:8px; border-radius:8px; align-self:center; }
+  .comp-del:hover{ color:var(--danger); }
+  .drop-line{ height:3px; background:var(--accent); border-radius:2px; margin:2px 0; box-shadow:0 0 8px var(--accent); }
+  .drag-ghost{ position:fixed; z-index:999; pointer-events:none; background:var(--surface-3); border:1px solid var(--accent); border-radius:10px; padding:10px 14px; font-weight:700; box-shadow:var(--shadow); opacity:.95; }
+
+  /* ============ Dialogs (native <dialog>) ============ */
+  dialog{ border:none; border-radius:18px; padding:0; background:var(--surface); color:var(--text); box-shadow:var(--shadow); width:min(440px,94vw); }
+  dialog::backdrop{ background:rgba(0,0,0,.55); backdrop-filter:blur(2px); }
+  .dlg-body{ padding:20px; }
+  .dlg-title{ font-size:1.05rem; font-weight:800; margin:0 0 16px; }
+  .dlg-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:20px; }
+  .presets{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; }
+  .preset{ background:var(--surface-2); border:1px solid var(--border); border-radius:20px; padding:9px 14px; font-size:.86rem; font-weight:600; min-height:40px; }
+  .preset:hover{ border-color:var(--accent); }
+  .hms{ display:flex; gap:10px; }
+  .hms label{ flex:1; font-size:.72rem; color:var(--muted); }
+  .hms input{ width:100%; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:12px; font-size:1.1rem; text-align:center; font-variant-numeric:tabular-nums; margin-top:5px; }
+  .hms input:focus{ outline:none; border-color:var(--accent); }
+  .check-row{ display:flex; align-items:center; gap:10px; margin-top:16px; padding:12px; background:var(--surface-2); border-radius:11px; }
+  .check-row input{ width:20px; height:20px; accent-color:var(--accent); }
+  .check-row .lbl{ font-size:.92rem; font-weight:600; }
+  .check-row .sub{ font-size:.76rem; color:var(--muted); }
+  .theme-list{ display:flex; flex-direction:column; gap:8px; }
+  .theme-opt{ display:flex; align-items:center; gap:12px; padding:11px 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); text-align:left; }
+  .theme-opt:hover{ border-color:var(--accent); }
+  .theme-opt.selected{ border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  .theme-opt .name{ flex:1; font-weight:600; font-size:.95rem; }
+  .theme-opt .preview{ display:inline-flex; border-radius:7px; overflow:hidden; border:1px solid var(--border); }
+  .theme-opt .preview span{ width:20px; height:26px; }
+  .theme-opt .check{ color:var(--accent); font-weight:800; width:16px; }
+  .swatch-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(46px,1fr)); gap:10px; }
+  .swatch{ aspect-ratio:1; border-radius:11px; border:2px solid transparent; position:relative; }
+  .swatch.selected{ border-color:var(--text); }
+  .swatch.add{ background:var(--surface-2); border:2px dashed var(--border); color:var(--muted); font-size:1.4rem; display:flex; align-items:center; justify-content:center; }
+  .custom-color{ display:flex; gap:10px; align-items:center; margin-top:16px; }
+  .custom-color input[type=color]{ width:48px; height:44px; border:1px solid var(--border); border-radius:10px; background:none; padding:0; }
+  .custom-color input[type=text]{ flex:1; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; color:var(--text); padding:11px; font-size:.95rem; text-transform:uppercase; }
+  .custom-color input[type=text]:focus{ outline:none; border-color:var(--accent); }
+
+  /* ============ Runner ============ */
+  #runner-view{ position:fixed; inset:0; display:flex; flex-direction:column; z-index:60; color:#fff; transition:background .5s; }
+  .runner-top{ display:flex; padding:14px 16px; }
+  .runner-top .spacer{ flex:1; }
+  .progress-dots{ display:flex; gap:5px; flex-wrap:wrap; justify-content:center; padding:0 16px; max-height:46px; overflow:hidden; }
+  .progress-dots .dot{ width:20px; height:5px; border-radius:3px; background:rgba(255,255,255,.28); }
+  .progress-dots .dot.done{ background:rgba(255,255,255,.6); }
+  .progress-dots .dot.active{ background:#fff; }
+  .run-progress{ padding:12px 18px 0; }
+  .run-bar{ height:6px; border-radius:3px; background:rgba(255,255,255,.22); overflow:hidden; }
+  .run-bar-fill{ height:100%; width:0%; background:#fff; border-radius:3px; transition:width .2s linear; }
+  .run-times{ display:flex; justify-content:space-between; font-size:.74rem; opacity:.88; margin-top:5px; font-variant-numeric:tabular-nums; }
+  .runner-center{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:18px; }
+  .runner-step{ font-size:.8rem; letter-spacing:2px; text-transform:uppercase; opacity:.82; margin-bottom:8px; }
+  .runner-round{ font-size:.78rem; letter-spacing:1px; opacity:.7; margin-bottom:10px; }
+  .runner-title{ font-size:clamp(1.9rem,7vw,3.4rem); font-weight:800; margin:0 0 8px; line-height:1.05; }
+  .runner-desc{ font-size:clamp(1rem,3.6vw,1.25rem); opacity:.9; max-width:600px; margin:0 0 18px; line-height:1.4; }
+  .runner-clock{ font-size:clamp(4rem,22vw,9rem); font-weight:800; font-variant-numeric:tabular-nums; line-height:1; letter-spacing:2px; text-shadow:0 4px 30px rgba(0,0,0,.35); }
+  .runner-hint{ margin-top:14px; font-size:.95rem; opacity:.85; }
+  .runner-controls{ display:flex; gap:16px; align-items:center; justify-content:center; padding:22px 16px calc(28px + env(safe-area-inset-bottom)); }
+  .ctrl{ border:2px solid rgba(255,255,255,.5); background:rgba(255,255,255,.13); color:#fff; border-radius:50%; width:64px; height:64px; font-size:1.4rem; display:flex; align-items:center; justify-content:center; }
+  .ctrl:hover{ background:rgba(255,255,255,.24); }
+  .ctrl.lg{ width:84px; height:84px; font-size:2rem; }
+  .ctrl.exit{ width:46px; height:46px; font-size:1.05rem; border-color:rgba(255,255,255,.35); }
+
+  .hidden{ display:none !important; }
+  .toast{ position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--surface-2); border:1px solid var(--border); color:var(--text); padding:11px 18px; border-radius:10px; font-size:.9rem; z-index:300; box-shadow:var(--shadow); }
+
+  @media (max-width:520px){
+    header.app-bar{ gap:8px; padding:10px 12px; }
+    header.app-bar h1{ font-size:.95rem; }
+    .segmented button{ padding:8px 8px; font-size:.74rem; }
+    main{ padding:16px 12px 36px; }
+  }
+</style>
+</head>
+<body>
+<header class="app-bar">
+  <h1>⏱ Better Timer</h1>
+  <div class="spacer"></div>
+  <div class="segmented" id="voice-seg" role="group" aria-label="Voice coach">
+    <button data-mode="off" title="Voice off">🔇</button>
+    <button data-mode="male" title="Male coach">♂</button>
+    <button data-mode="female" title="Female coach">♀</button>
+  </div>
+  <button class="ghost-icon" id="theme-btn" title="Theme">🎨</button>
+</header>
+
+<main>
+  <!-- LIBRARY -->
+  <section id="library-view">
+    <div class="section-head">
+      <h2>Your Plans</h2><div class="spacer"></div>
+      <button class="btn primary" id="new-plan-btn">+ New Plan</button>
+    </div>
+    <div class="plan-list" id="plan-list"></div>
+    <div class="lib-footer">
+      <button id="export-btn">⬇ Export</button>
+      <button id="import-btn">⬆ Import</button>
+      <input type="file" id="import-file" accept="application/json,.json" class="hidden" />
+    </div>
+  </section>
+
+  <!-- EDITOR (auto-saves on Back) -->
+  <section id="editor-view" class="hidden">
+    <div class="editor-bar"><button class="back-btn" id="editor-back">‹ Back</button></div>
+    <input type="text" class="plan-name-input" id="plan-name-input" placeholder="Name this plan (e.g. Morning HIIT)" />
+    <div class="editor-total" id="editor-total"></div>
+    <div id="repeaters-list"></div>
+    <button class="btn dashed block" id="add-repeater-btn" style="margin-top:6px;">+ Add Repeater</button>
+    <div style="text-align:center; margin-top:26px;"><button class="btn subtle" id="delete-plan-btn">Delete plan</button></div>
+  </section>
+</main>
+
+<!-- RUNNER -->
+<section id="runner-view" class="hidden">
+  <div class="runner-top"><button class="ctrl exit" id="run-exit" title="Stop &amp; exit">✕</button><div class="spacer"></div></div>
+  <div class="progress-dots" id="progress-dots"></div>
+  <div class="run-progress">
+    <div class="run-bar"><div class="run-bar-fill" id="run-prog"></div></div>
+    <div class="run-times"><span id="run-elapsed">0:00</span><span id="run-remaining">0:00</span></div>
+  </div>
+  <div class="runner-center">
+    <div class="runner-step" id="run-step"></div>
+    <div class="runner-round" id="run-round"></div>
+    <h2 class="runner-title" id="run-title"></h2>
+    <p class="runner-desc" id="run-desc"></p>
+    <div class="runner-clock" id="run-clock">00:00</div>
+    <div class="runner-hint" id="run-hint"></div>
+  </div>
+  <div class="runner-controls">
+    <button class="ctrl" id="run-back" title="Restart / previous">⏮</button>
+    <button class="ctrl lg" id="run-playpause" title="Pause / resume">⏸</button>
+    <button class="ctrl" id="run-forward" title="Next">⏭</button>
+  </div>
+</section>
+
+<!-- Duration dialog -->
+<dialog id="dur-dialog">
+  <div class="dlg-body">
+    <h3 class="dlg-title">Duration</h3>
+    <div class="presets" id="dur-presets"></div>
+    <div class="hms">
+      <label>Hours<input type="number" id="dur-h" min="0" max="23" inputmode="numeric" /></label>
+      <label>Minutes<input type="number" id="dur-m" min="0" max="59" inputmode="numeric" /></label>
+      <label>Seconds<input type="number" id="dur-s" min="0" max="59" inputmode="numeric" /></label>
+    </div>
+    <div class="check-row">
+      <input type="checkbox" id="dur-infinite" />
+      <div><div class="lbl">No time limit</div><div class="sub">Runs until you tap next ▶</div></div>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn" id="dur-cancel">Cancel</button>
+      <button class="btn primary" id="dur-done">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Theme dialog -->
+<dialog id="theme-dialog">
+  <div class="dlg-body">
+    <h3 class="dlg-title">Theme</h3>
+    <div class="theme-list" id="theme-list"></div>
+  </div>
+</dialog>
+
+<!-- Color dialog -->
+<dialog id="color-dialog">
+  <div class="dlg-body">
+    <h3 class="dlg-title">Color</h3>
+    <div class="swatch-grid" id="swatch-grid"></div>
+    <div class="custom-color hidden" id="custom-color-row">
+      <input type="color" id="custom-color-picker" value="#4f8cff" />
+      <input type="text" id="custom-color-hex" placeholder="#RRGGBB" maxlength="7" />
+      <button class="btn primary" id="custom-color-add">Add</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* =========================================================================
+   Better Timer — single-file, offline, embedded SPA.
+   Data model (v2): plan = { name, repeaters: [ { count, components: [...] } ] }.
+   A repeater with count 1 and one component == an ordinary step.
+   SOLID layers wired by DI in App; communication via EventEmitter.
+   Pure logic is exposed on window.BT for the test suite. See CLAUDE.md.
+   ========================================================================= */
+
+class EventEmitter{
+  constructor(){ this._h={}; }
+  on(e,cb){ (this._h[e]||=[]).push(cb); return ()=>this.off(e,cb); }
+  off(e,cb){ this._h[e]=(this._h[e]||[]).filter(f=>f!==cb); }
+  emit(e,...a){ (this._h[e]||[]).slice().forEach(f=>f(...a)); }
+}
+
+/* ---- Persistence (swappable) ---- */
+class StorageService{
+  constructor(key="better-timer.config.v1", backend){ this.key=key; this.backend=backend||(typeof localStorage!=="undefined"?localStorage:null); }
+  load(){ try{ const r=this.backend?.getItem(this.key); return r?JSON.parse(r):null; }catch(e){ return null; } }
+  save(d){ try{ this.backend?.setItem(this.key, JSON.stringify(d)); return true; }catch(e){ return false; } }
+  async requestPersistence(){ try{ if(typeof navigator!=="undefined" && navigator.storage?.persist) return await navigator.storage.persist(); }catch(_){ } return false; }
+}
+
+/* ---- Domain helpers ---- */
+const uid = () => (typeof crypto!=="undefined" && crypto.randomUUID ? crypto.randomUUID() : "id-"+Math.random().toString(36).slice(2)+Date.now().toString(36));
+const DEFAULT_COLORS = ["#3b82f6","#22c55e","#f59e0b","#ef4444","#a855f7","#14b8a6","#ec4899"]; // 7, theme-safe
+const THEMES = [
+  { id:"dark",     name:"Dark",          preview:["#0d1117","#161b22","#6aa3ff","#f4f8ff"] },
+  { id:"light",    name:"Light",         preview:["#f6f8fb","#ffffff","#2f6bff","#0d1520"] },
+  { id:"midnight", name:"Midnight",      preview:["#080c24","#1a2350","#93a8ff","#f1f4ff"] },
+  { id:"contrast", name:"High Contrast", preview:["#000000","#161616","#ffd60a","#ffffff"] },
+  { id:"ocean",    name:"Ocean",         preview:["#052330","#114b61","#34d8ee","#ecffff"] },
+  { id:"forest",   name:"Forest",        preview:["#08200f","#16462b","#3fdf9c","#edfdf2"] },
+  { id:"sunset",   name:"Sunset",        preview:["#2a1014","#50232b","#ff9a5c","#fff2f1"] },
+];
+const THEME_IDS = THEMES.map(t=>t.id);
+const makeComponent = (o={}) => ({ id:uid(), title:"", description:"", duration:30, infinite:false, color:DEFAULT_COLORS[0], ...o });
+const makeRepeater  = (o={}) => ({ id:uid(), count:1, skipLast:false, components:[ makeComponent() ], ...o });
+const makePlan      = (o={}) => ({ id:uid(), name:"", repeaters:[ makeRepeater() ], ...o });
+
+/** Migrate any older config (v1 plans with components[]) to repeater-based v2. */
+function migratePlan(plan){
+  if(plan.repeaters) return plan;
+  if(Array.isArray(plan.components)) return { id:plan.id||uid(), name:plan.name||"", repeaters:[ { id:uid(), count:1, components:plan.components } ] };
+  return { id:plan.id||uid(), name:plan.name||"", repeaters:[ makeRepeater() ] };
+}
+
+/** Expand a plan into the flat ordered list of steps the runner executes.
+    `skipLast` drops the very last step of a repeater (e.g. a trailing Rest with
+    nothing after it — no point resting when you're done). */
+function expandPlan(plan){
+  const steps=[];
+  (plan.repeaters||[]).forEach(rep=>{
+    const count=Math.max(1, rep.count||1);
+    const repSteps=[];
+    for(let k=0;k<count;k++){
+      (rep.components||[]).forEach(c=> repSteps.push(Object.assign({}, c, { round:k+1, rounds:count, repeaterId:rep.id })));
+    }
+    if(rep.skipLast && repSteps.length>0) repSteps.pop();
+    steps.push(...repSteps);
+  });
+  return steps;
+}
+function planTotals(plan){
+  const steps=expandPlan(plan);
+  let seconds=0, infinite=false;
+  steps.forEach(c=> c.infinite ? (infinite=true) : (seconds+=c.duration||0));
+  return { seconds, infinite, steps: steps.length };
+}
+function planColors(plan){
+  const out=[];
+  (plan.repeaters||[]).forEach(r=>(r.components||[]).forEach(c=>out.push(c.color)));
+  return out;
+}
+
+/* ---- Duration formatting / parsing (no reinvented widgets — plain helpers) ---- */
+function formatClock(ms){
+  const t=Math.max(0, Math.ceil(ms/1000));
+  const h=Math.floor(t/3600), m=Math.floor((t%3600)/60), s=t%60;
+  const mm=String(m).padStart(2,"0"), ss=String(s).padStart(2,"0");
+  return h>0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+function formatDurationLabel(comp){
+  if(comp.infinite) return "∞";
+  return formatClock((comp.duration||0)*1000);
+}
+const hmsToSeconds = (h,m,s) => Math.max(0,(h|0))*3600 + Math.max(0,(m|0))*60 + Math.max(0,(s|0));
+const secondsToHMS = (sec) => ({ h:Math.floor(sec/3600), m:Math.floor((sec%3600)/60), s:sec%60 });
+function isValidHex(v){ return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v); }
+
+/* ---- Repository ---- */
+class PlanRepository extends EventEmitter{
+  constructor(storage){
+    super(); this.storage=storage;
+    const loaded=storage.load();
+    const s=(loaded && loaded.settings)||{};
+    this.config={
+      version:2,
+      plans:(loaded && Array.isArray(loaded.plans)) ? loaded.plans.map(migratePlan) : [],
+      settings:{
+        voiceMode:s.voiceMode || (s.voiceEnabled===false?"off":"female"),
+        theme:s.theme || null,
+        customColors:Array.isArray(s.customColors)?s.customColors:[],
+      },
+    };
+  }
+  get plans(){ return this.config.plans; }
+  get settings(){ return this.config.settings; }
+  getPlan(id){ return this.config.plans.find(p=>p.id===id)||null; }
+  upsert(plan){ const i=this.config.plans.findIndex(p=>p.id===plan.id); if(i>=0)this.config.plans[i]=plan; else this.config.plans.push(plan); this._persist(); }
+  remove(id){ this.config.plans=this.config.plans.filter(p=>p.id!==id); this._persist(); }
+  updateSettings(patch){ Object.assign(this.config.settings, patch); this._persist(); }
+  addCustomColor(hex){ if(isValidHex(hex) && !this.config.settings.customColors.includes(hex)){ this.config.settings.customColors.push(hex); this._persist(); } }
+  replaceConfig(incoming){
+    if(!incoming || !Array.isArray(incoming.plans)) throw new Error("Not a valid Better Timer file.");
+    const s=incoming.settings||{};
+    this.config={ version:2, plans:incoming.plans.map(migratePlan), settings:{ voiceMode:s.voiceMode||"female", theme:s.theme||null, customColors:Array.isArray(s.customColors)?s.customColors:[] } };
+    this._persist();
+  }
+  exportConfig(){ return JSON.stringify(this.config,null,2); }
+  _persist(){ this.storage.save(this.config); this.emit("change", this.config); }
+}
+
+/* ---- Phrase banks: randomized so the coach feels fresh, never canned.
+   The announcement and the countdown are SEPARATE so the "3, 2, 1" is never cut:
+     intro    — first step only: names the plan + opening step
+     start    — a step begins, names current {step} (used on the first step / manual jumps)
+     comingUp — an EARLY heads-up (no numbers) naming the NEXT {next}; fired far enough
+                ahead that it finishes before the countdown, based on its estimated length
+     (then "3", "2", "1" are spoken separately, exactly at 3s/2s/1s remaining)
+   start (10) × comingUp (10) = 100 coherent combinations. Neutral phrasing, fits any step. ---- */
+const PHRASES = {
+  intro:[ // first step only: names the plan + the opening step
+    "Let's go! {plan}. First up, {step}.",
+    "Welcome to {plan}. Starting with {step}.",
+    "{plan} — here we go! First, {step}.",
+    "Time to begin {plan}. {step} first.",
+    "Let's do this — {plan}! First up, {step}.",
+    "Starting {plan}. First, {step}.",
+    "Here we go — {plan}! Kicking off with {step}.",
+    "{plan} begins now. First up, {step}.",
+    "Alright, {plan}! We open with {step}.",
+    "Game on — {plan}! First, {step}.",
+  ],
+  start:[ // a step begins — names current {step}; neutral, fits work OR rest
+    "Time for {step}.",
+    "Here we go — {step}.",
+    "Next up, {step}.",
+    "Now, {step}.",
+    "On to {step}.",
+    "Starting {step}.",
+    "{step}, here we go.",
+    "Here's {step}.",
+    "{step} now.",
+    "Here we are — {step}.",
+  ],
+  comingUp:[ // early heads-up naming the NEXT step — NO numbers (the countdown is separate)
+    "{next} coming up.",
+    "{next} is next.",
+    "Get ready for {next}.",
+    "{next} in a moment.",
+    "Almost — {next} next.",
+    "Up next: {next}.",
+    "Here comes {next}.",
+    "{next} coming soon.",
+    "Ready for {next}?",
+    "Switching to {next} soon.",
+  ],
+  finish:[
+    "All done — great job!", "That's it! Awesome work!", "Finished! You crushed it!",
+    "Done and dusted — well done!", "Workout complete! Be proud!", "Nailed it! Great session!",
+    "That's a wrap — fantastic effort!", "Complete! You showed up and showed out!",
+    "All finished — legend!", "Boom! Done. Great job!", "And… done! Superb work!",
+    "That's the set — brilliant!", "Mission complete! Respect.", "You made it — outstanding!",
+    "Done! Give yourself a high five.", "Wrapped up — strong finish!",
+  ],
+};
+
+/** Estimate how long a phrase takes to speak (ms), so we can schedule it to finish
+    BEFORE the 3·2·1 countdown. Calibrated to typical TTS cadence; scales with rate. */
+function estimateSpeechMs(text, rate=1){
+  const words=((text||"").trim().match(/\S+/g)||[]).length;
+  if(!words) return 0;
+  return Math.round((300 + words*360) / (rate||1)); // ~base + per-word, e.g. "Rest coming up." ≈ 1.4s
+}
+
+/* ---- Voice coach: gender by PITCH (works in every browser); voice name is a bonus ---- */
+class VoiceService{
+  constructor(synth){
+    this.synth = synth!==undefined ? synth : (typeof window!=="undefined" ? window.speechSynthesis : null);
+    this.mode="female"; this._voices=[]; this._last={};
+    if(this.synth){
+      const load=()=>{ try{ this._voices=this.synth.getVoices()||[]; }catch(_){} };
+      load();
+      if(this.synth.addEventListener) this.synth.addEventListener("voiceschanged", load); else this.synth.onvoiceschanged=load;
+    }
+  }
+  setMode(m){ this.mode=m; if(m==="off") this.cancel(); }
+  get enabled(){ return this.mode!=="off" && !!this.synth; }
+  cancel(){ try{ this.synth?.cancel(); }catch(_){} }
+  basePitch(){ return this.mode==="male" ? 0.7 : 1.35; }
+  /** Random pick that avoids repeating the previous choice for that category. */
+  _rand(list,key){ if(!list||!list.length) return ""; if(list.length===1) return list[0]; let i; do{ i=Math.floor(Math.random()*list.length); }while(i===this._last[key]); this._last[key]=i; return list[i]; }
+  _pickVoice(){
+    const list=this._voices.length?this._voices:(this._voices=(this.synth?.getVoices()||[]));
+    if(!list.length) return null;
+    const en=list.filter(v=>/^en/i.test(v.lang)); const pool=en.length?en:list;
+    const female=/(zira|samantha|female|woman|aria|jenny|fiona|karen|moira|tessa|susan|google uk english female)/i;
+    const male=/(david|mark|male|\bman\b|guy|daniel|alex|fred|oliver|google uk english male)/i;
+    const want=this.mode==="male"?male:female;
+    return pool.find(v=>want.test(v.name))||null;
+  }
+  // ---- text builders (pure -> unit-testable) ----
+  _step(c){ return (c&&(c.title||"").trim())||"this one"; }
+  buildIntroText(c, planName){ return this._rand(PHRASES.intro,"intro").replace(/\{plan\}/g,(planName||"").trim()||"your workout").replace(/\{step\}/g, this._step(c)); }
+  buildStartText(c){ return this._rand(PHRASES.start,"start").replace(/\{step\}/g, this._step(c)); }
+  buildComingUpText(nextTitle){ const next=(nextTitle||"").trim(); return next ? this._rand(PHRASES.comingUp,"coming").replace(/\{next\}/g, next) : ""; }
+  buildFinishText(plan){ return this._rand(PHRASES.finish,"fin").replace(/\{plan\}/g,(plan&&plan.name)||"your workout"); }
+  /** How long (ms) a given utterance is expected to take at the rate we speak it. */
+  estimateMs(text, rate=1.05){ return estimateSpeechMs(text, rate); }
+  buildUtterance(text,{rate=1.08,pitchDelta=0}={}){
+    if(typeof SpeechSynthesisUtterance==="undefined") return null;
+    const u=new SpeechSynthesisUtterance(text);
+    const v=this._pickVoice(); if(v)u.voice=v;
+    u.rate=rate; u.pitch=Math.max(0,Math.min(2,this.basePitch()+pitchDelta)); u.volume=1;
+    return u;
+  }
+  _speak(text,opts){ if(!this.enabled||!text)return; try{ const u=this.buildUtterance(text,opts); if(u){ this.synth.cancel(); this.synth.speak(u); } }catch(_){} }
+  announceIntro(c, planName){ this._speak(this.buildIntroText(c, planName), {rate:1.1,pitchDelta:0.05}); }
+  announceStart(c){ this._speak(this.buildStartText(c), {rate:1.08,pitchDelta:0.03}); }
+  speakComing(text){ this._speak(text, {rate:1.05,pitchDelta:0.05}); }            // the early heads-up
+  count(n){ this._speak((["","One","Two","Three"][n]||String(n))+"!", {rate:1.0,pitchDelta:0.18}); } // crisp, synced number
+  announceFinish(plan){ this._speak(this.buildFinishText(plan), {rate:1.05}); }
+}
+
+/* ---- Sound cue: a short rising "whistle" when a step starts (Web Audio, no assets) ---- */
+class SoundService{
+  constructor(){ this._ctx=null; this.enabled=true; }
+  setEnabled(v){ this.enabled=!!v; }
+  _ac(){ if(typeof window==="undefined") return null; const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null; if(!this._ctx) this._ctx=new AC(); return this._ctx; }
+  _tone(freq,start,dur,gain=0.16,type="triangle"){ const ac=this._ac(); if(!ac) return; const t=ac.currentTime+start; const o=ac.createOscillator(); const g=ac.createGain(); o.type=type; o.frequency.setValueAtTime(freq,t); o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(gain,t+0.012); g.gain.exponentialRampToValueAtTime(0.0001,t+dur); o.start(t); o.stop(t+dur+0.03); }
+  cue(){ if(!this.enabled) return; try{ const ac=this._ac(); if(ac&&ac.state==="suspended") ac.resume(); this._tone(1175,0,0.11,0.5,"square"); this._tone(1568,0.09,0.18,0.55,"square"); }catch(_){} } // loud, bright transition beep
+  finish(){ if(!this.enabled) return; try{ const ac=this._ac(); if(ac&&ac.state==="suspended") ac.resume(); this._tone(660,0,0.16,0.18,"sine"); this._tone(880,0.15,0.16,0.18,"sine"); this._tone(1175,0.30,0.32,0.2,"sine"); }catch(_){} }
+}
+
+/* ---- Timer engine: one countdown, timestamp-based. duration=Infinity counts up. ---- */
+class TimerEngine extends EventEmitter{
+  constructor(now){ super(); this._now=now||(()=>(typeof performance!=="undefined"?performance.now():Date.now())); this._iv=null; this._dur=0; this._before=0; this._ts=0; this._running=false; }
+  get isRunning(){ return this._running; }
+  start(durationMs){ this.stop(); this._dur=durationMs; this._before=0; this._ts=this._now(); this._running=true; this._loop(); this._tick(); }
+  pause(){ if(!this._running)return; this._before+=this._now()-this._ts; this._running=false; this._clear(); this.emit("state","paused"); }
+  resume(){ if(this._running||this._dur===0)return; this._ts=this._now(); this._running=true; this._loop(); this.emit("state","running"); }
+  stop(){ this._running=false; this._clear(); }
+  elapsed(){ return this._before + (this._running ? this._now()-this._ts : 0); }
+  _clear(){ if(this._iv!==null && typeof clearInterval!=="undefined"){ clearInterval(this._iv); } this._iv=null; }
+  _loop(){ this._clear(); if(typeof setInterval!=="undefined") this._iv=setInterval(()=>this._tick(),100); }
+  _tick(){
+    const elapsed=this.elapsed();
+    const remaining = this._dur===Infinity ? Infinity : Math.max(0,this._dur-elapsed);
+    this.emit("tick", remaining, elapsed);
+    if(remaining<=0 && this._running && this._dur!==Infinity){ this.stop(); this.emit("complete"); }
+  }
+}
+
+/* ---- Plan runner: orchestrates the expanded step list over engine + voice ---- */
+class PlanRunner extends EventEmitter{
+  constructor(timer, voice, sound){
+    super(); this.timer=timer; this.voice=voice; this.sound=sound||{cue(){},finish(){}};
+    this.plan=null; this.steps=[]; this.index=0; this._elapsed=0; this._leadFired=false; this._preIdx=-1;
+    timer.on("tick",(rem,el)=>this._onTick(rem,el));
+    timer.on("complete",()=>this._onComplete());
+    timer.on("state",s=>this.emit("state",s));
+  }
+  get current(){ return this.steps[this.index]||null; }
+  get total(){ return this.steps.length; }
+  load(plan){ this.plan=plan; this.steps=expandPlan(plan); this.index=0; }
+  start(){ this.index=0; this._runCurrent(false); }
+  /** Schedule the cue timeline for the current step. `manual`=jumped here by the user. */
+  _runCurrent(manual){
+    const c=this.current; if(!c) return this._finish();
+    this._spokenSec=null;                              // which countdown number has been said
+    this.emit("component", c, this.index, this.total);
+    this.sound.cue();                                  // loud, bright whistle marks the start
+    if(this.index===0) this.voice.announceIntro(c, this.plan?.name);
+    else if(manual) this.voice.announceStart(c);        // jumped here -> name it (no heads-up preceded it)
+    // natural transitions are introduced by the PREVIOUS step's "coming up" heads-up, so we don't re-announce.
+
+    // Plan the early "coming up" heads-up for the NEXT step: pick the line now, estimate how
+    // long it takes, and fire it early enough to FINISH before the 3·2·1 countdown begins.
+    const next=this.steps[this.index+1];
+    this._comingText = next ? this.voice.buildComingUpText(next.title) : "";
+    this._comingFired = !this._comingText;
+    if(this._comingText){
+      const estSec=this.voice.estimateMs(this._comingText)/1000;
+      this._comingAt=Math.min(12, Math.max(4.5, 3 + estSec + 1.0)); // finishes ~1s before "3"
+      const durSec=c.infinite?Infinity:(c.duration||0);
+      if(durSec <= this._comingAt + 0.4) this._comingFired=true;     // step too short for a heads-up
+    }
+    this.timer.start(c.infinite ? Infinity : c.duration*1000);
+    this.emit("state","running");
+  }
+  _onTick(rem,el){
+    this._elapsed=el;
+    this.emit("tick", rem, this.current, el);
+    if(!this.current || this.current.infinite) return;
+    const remS=rem/1000;
+    // 1) early heads-up, timed to finish before the countdown
+    if(!this._comingFired && remS<=this._comingAt && remS>3.25){ this._comingFired=true; this.voice.speakComing(this._comingText); }
+    // 2) crisp "3", "2", "1" spoken exactly at each second remaining
+    const sec=Math.ceil(rem/1000);
+    if(sec>=1 && sec<=3 && sec!==this._spokenSec){ this._spokenSec=sec; this.voice.count(sec); }
+  }
+  _onComplete(){ this.index<this.total-1 ? (this.index++, this._runCurrent(false)) : this._finish(); }
+  _finish(){ this.timer.stop(); this.sound.finish(); if(this.plan) this.voice.announceFinish(this.plan); this.emit("state","stopped"); this.emit("finished"); }
+  pause(){ this.timer.pause(); }
+  resume(){ this.timer.resume(); }
+  togglePause(){ this.timer.isRunning ? this.pause() : this.resume(); }
+  stop(){ this.timer.stop(); this.voice.cancel(); this.emit("state","stopped"); }
+  forward(){ this.timer.stop(); this.index<this.total-1 ? (this.index++, this._runCurrent(true)) : this._finish(); }
+  /** Media-player back: restart current unless we're at its very start, then go previous. */
+  backward(){ const atStart=this._elapsed<=1500; this.timer.stop(); if(atStart && this.index>0) this.index--; this._runCurrent(true); }
+}
+
+/* ======================= UI (DOM) ======================= */
+if(typeof document!=="undefined"){
+const $=s=>document.querySelector(s);
+const toast=msg=>{ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2400); };
+const fmtTotal=p=>{ const {seconds,infinite,steps}=planTotals(p); const base=seconds>=3600?`${Math.floor(seconds/3600)}h ${Math.floor((seconds%3600)/60)}m`:seconds>=60?`${Math.floor(seconds/60)}m ${seconds%60?seconds%60+"s":""}`.trim():`${seconds}s`; return `${steps} step${steps===1?"":"s"} · ${base}${infinite?" + ∞":""}`; };
+
+/* ----- Duration dialog ----- */
+class DurationDialog{
+  constructor(){
+    this.dlg=$("#dur-dialog"); this._apply=null;
+    const presets=[["10s",10],["20s",20],["30s",30],["45s",45],["1:00",60],["1:30",90],["2:00",120],["5:00",300]];
+    const box=$("#dur-presets");
+    presets.forEach(([label,sec])=>{ const b=document.createElement("button"); b.className="preset"; b.type="button"; b.textContent=label; b.addEventListener("click",()=>{ this._setHMS(sec); $("#dur-infinite").checked=false; this._syncDisabled(); }); box.appendChild(b); });
+    $("#dur-infinite").addEventListener("change",()=>this._syncDisabled());
+    $("#dur-cancel").addEventListener("click",()=>this.dlg.close());
+    $("#dur-done").addEventListener("click",()=>this._commit());
+  }
+  _setHMS(sec){ const {h,m,s}=secondsToHMS(sec); $("#dur-h").value=h; $("#dur-m").value=m; $("#dur-s").value=s; }
+  _syncDisabled(){ const inf=$("#dur-infinite").checked; ["#dur-h","#dur-m","#dur-s"].forEach(id=>$(id).disabled=inf); $("#dur-presets").style.opacity=inf?.4:1; $("#dur-presets").style.pointerEvents=inf?"none":"auto"; }
+  open(comp, apply){
+    this._apply=apply;
+    $("#dur-infinite").checked=!!comp.infinite;
+    this._setHMS(comp.duration||0);
+    this._syncDisabled();
+    this.dlg.showModal();
+  }
+  _commit(){
+    const infinite=$("#dur-infinite").checked;
+    const sec=hmsToSeconds(+$("#dur-h").value, +$("#dur-m").value, +$("#dur-s").value);
+    this._apply?.({ infinite, duration: infinite?0:Math.max(1,sec) });
+    this.dlg.close();
+  }
+}
+
+/* ----- Theme dialog ----- */
+class ThemeDialog{
+  constructor(onPick){ this.onPick=onPick; this.dlg=$("#theme-dialog"); this.list=$("#theme-list"); }
+  open(currentId){ this._render(currentId); this.dlg.showModal(); }
+  _render(currentId){
+    this.list.innerHTML="";
+    THEMES.forEach(t=>{
+      const b=document.createElement("button"); b.type="button"; b.className="theme-opt"+(t.id===currentId?" selected":"");
+      b.innerHTML=`<span class="preview">${t.preview.map(c=>`<span style="background:${c}"></span>`).join("")}</span><span class="name"></span><span class="check">${t.id===currentId?"✓":""}</span>`;
+      b.querySelector(".name").textContent=t.name;
+      b.addEventListener("click",()=>{ this.onPick(t.id); this.dlg.close(); });
+      this.list.appendChild(b);
+    });
+  }
+}
+
+/* ----- Color dialog ----- */
+class ColorDialog{
+  constructor(repo){
+    this.repo=repo; this.dlg=$("#color-dialog"); this._apply=null; this._current=null;
+    this.grid=$("#swatch-grid");
+    $("#custom-color-picker").addEventListener("input",e=>{ $("#custom-color-hex").value=e.target.value.toUpperCase(); });
+    $("#custom-color-add").addEventListener("click",()=>{
+      let hex=$("#custom-color-hex").value.trim(); if(hex && hex[0]!=="#") hex="#"+hex;
+      if(!isValidHex(hex)){ toast("Enter a valid #RRGGBB color."); return; }
+      this.repo.addCustomColor(hex); this._select(hex);
+    });
+  }
+  open(comp, apply){ this._apply=apply; this._current=comp.color; $("#custom-color-row").classList.add("hidden"); this._render(); this.dlg.showModal(); }
+  _select(hex){ this._apply?.(hex); this.dlg.close(); }
+  _render(){
+    this.grid.innerHTML="";
+    const colors=[...DEFAULT_COLORS, ...this.repo.settings.customColors];
+    colors.forEach(hex=>{ const b=document.createElement("button"); b.type="button"; b.className="swatch"+(hex.toLowerCase()===(this._current||"").toLowerCase()?" selected":""); b.style.background=hex; b.title=hex; b.addEventListener("click",()=>this._select(hex)); this.grid.appendChild(b); });
+    const add=document.createElement("button"); add.type="button"; add.className="swatch add"; add.textContent="＋"; add.title="Add custom color";
+    add.addEventListener("click",()=>{ $("#custom-color-row").classList.toggle("hidden"); }); this.grid.appendChild(add);
+  }
+}
+
+/* ----- Library ----- */
+class LibraryView{
+  constructor(repo,{onEdit,onNew,onRun}){
+    this.repo=repo; this.onEdit=onEdit; this.onNew=onNew; this.onRun=onRun; this.el=$("#plan-list");
+    $("#new-plan-btn").addEventListener("click",()=>this.onNew());
+    repo.on("change",()=>this.render());
+  }
+  render(){
+    const plans=this.repo.plans; this.el.innerHTML="";
+    if(!plans.length){ this.el.innerHTML=`<div class="empty">No plans yet.<br/>Tap <b>+ New Plan</b> — a plan is a sequence of <b>repeaters</b>,<br/>each repeating its steps as many times as you set.</div>`; return; }
+    for(const plan of plans){
+      const card=document.createElement("div"); card.className="plan-card"; card.dataset.planId=plan.id;
+      card.innerHTML=`<div class="info"><div class="name"></div><div class="meta">${fmtTotal(plan)}</div><div class="swatches">${planColors(plan).slice(0,12).map(c=>`<span style="background:${c}"></span>`).join("")}</div></div><button class="edit" title="Edit">✎</button>`;
+      card.querySelector(".name").textContent=plan.name||"Untitled plan";
+      card.addEventListener("click",()=>this.onRun(plan.id));
+      card.querySelector(".edit").addEventListener("click",e=>{ e.stopPropagation(); this.onEdit(plan.id); });
+      this.el.appendChild(card);
+    }
+  }
+}
+
+/* ----- Editor (auto-save on Back; drag-and-drop components) ----- */
+class EditorView{
+  constructor(repo, durDialog, colorDialog, {onDone}){
+    this.repo=repo; this.durDialog=durDialog; this.colorDialog=colorDialog; this.onDone=onDone; this.draft=null; this.isNew=true;
+    this.listEl=$("#repeaters-list");
+    $("#add-repeater-btn").addEventListener("click",()=>{ this.draft.repeaters.push(makeRepeater()); this.render(); });
+    $("#editor-back").addEventListener("click",()=>this.commitAndExit());
+    $("#delete-plan-btn").addEventListener("click",()=>this.deletePlan());
+    $("#plan-name-input").addEventListener("input",e=>this.draft.name=e.target.value);
+    this.drag=new DragController(this);
+  }
+  open(planId){
+    const existing=planId?this.repo.getPlan(planId):null;
+    this.isNew=!existing;
+    this.draft=existing?JSON.parse(JSON.stringify(existing)):makePlan();
+    $("#plan-name-input").value=this.draft.name;
+    this.render();
+  }
+  render(){
+    this.listEl.innerHTML="";
+    this.draft.repeaters.forEach((rep,ri)=>this.listEl.appendChild(this._renderRepeater(rep,ri)));
+    const zone=document.createElement("div"); zone.className="new-rep-zone"; zone.textContent="↳ Drop here to make a new repeater";
+    this.listEl.appendChild(zone);
+    this._renderTotal();
+  }
+  _renderTotal(){
+    const { seconds, infinite, steps } = planTotals(this.draft);
+    const el=document.getElementById("editor-total");
+    if(el) el.textContent = steps ? `${steps} step${steps===1?"":"s"} · ${formatClock(seconds*1000)}${infinite?" + ∞":""} total` : "No steps yet";
+  }
+  _moveRepeater(ri,dir){ const j=ri+dir, a=this.draft.repeaters; if(j<0||j>=a.length) return; [a[ri],a[j]]=[a[j],a[ri]]; this.render(); }
+  _renderRepeater(rep,ri){
+    const wrap=document.createElement("div"); wrap.className="repeater";
+    const head=document.createElement("div"); head.className="repeater-head";
+    head.innerHTML=`<span class="rep-label">↻ Repeat</span>
+      <span class="stepper"><button class="dec" title="Less">−</button><span class="val">${Math.max(1,rep.count||1)}×</span><button class="inc" title="More">+</button></span>
+      <label class="skip-last" title="Skip the very last step (e.g. a trailing Rest with nothing after it)"><input type="checkbox" class="skip-cb" /> Skip last</label>
+      <span class="spacer"></span>
+      <button class="rep-up" title="Move repeater up">▲</button>
+      <button class="rep-down" title="Move repeater down">▼</button>
+      <button class="rep-del" title="Remove repeater">🗑</button>`;
+    head.querySelector(".dec").addEventListener("click",()=>{ rep.count=Math.max(1,(rep.count||1)-1); this.render(); });
+    head.querySelector(".inc").addEventListener("click",()=>{ rep.count=(rep.count||1)+1; this.render(); });
+    const skip=head.querySelector(".skip-cb"); skip.checked=!!rep.skipLast; skip.addEventListener("change",e=>{ rep.skipLast=e.target.checked; });
+    head.querySelector(".rep-up").addEventListener("click",()=>this._moveRepeater(ri,-1));
+    head.querySelector(".rep-down").addEventListener("click",()=>this._moveRepeater(ri,1));
+    head.querySelector(".rep-del").addEventListener("click",()=>{ this.draft.repeaters.splice(ri,1); this.render(); }); // empty plan is fine; discarded only if nothing meaningful
+    wrap.appendChild(head);
+
+    const list=document.createElement("div"); list.className="comp-list"; list.dataset.ri=ri;
+    rep.components.forEach((c,ci)=>list.appendChild(this._renderComponent(c,ri,ci)));
+    wrap.appendChild(list);
+
+    const add=document.createElement("button"); add.className="btn dashed block"; add.style.marginTop="10px"; add.textContent="+ Add component";
+    add.addEventListener("click",()=>{ rep.components.push(makeComponent({color:DEFAULT_COLORS[(rep.components.length)%DEFAULT_COLORS.length]})); this.render(); });
+    wrap.appendChild(add);
+    return wrap;
+  }
+  _renderComponent(c,ri,ci){
+    const el=document.createElement("div"); el.className="comp"; el.style.borderLeftColor=c.color; el.dataset.ri=ri; el.dataset.ci=ci;
+    el.innerHTML=`
+      <div class="drag-handle" title="Drag to reorder">⠿</div>
+      <div class="comp-main">
+        <div class="comp-row">
+          <button class="swatch-btn" title="Color" style="background:${c.color}"></button>
+          <input class="f-title" type="text" placeholder="Step name (e.g. Push-ups)" />
+          <button class="chip dur-chip" title="Set duration">⏱ <span class="dur-val">${formatDurationLabel(c)}</span></button>
+        </div>
+        <textarea class="f-desc" placeholder="Add a note for this step (optional)"></textarea>
+      </div>
+      <button class="comp-del" title="Remove step">🗑</button>`;
+    el.querySelector(".f-title").value=c.title;
+    el.querySelector(".f-desc").value=c.description||"";
+    el.querySelector(".f-title").addEventListener("input",e=>c.title=e.target.value);
+    el.querySelector(".f-desc").addEventListener("input",e=>c.description=e.target.value);
+    el.querySelector(".dur-chip").addEventListener("click",()=>this.durDialog.open(c,({infinite,duration})=>{ c.infinite=infinite; c.duration=duration; el.querySelector(".dur-val").textContent=formatDurationLabel(c); this._renderTotal(); }));
+    el.querySelector(".swatch-btn").addEventListener("click",()=>this.colorDialog.open(c,hex=>{ c.color=hex; el.style.borderLeftColor=hex; el.querySelector(".swatch-btn").style.background=hex; }));
+    el.querySelector(".comp-del").addEventListener("click",()=>{ this.draft.repeaters[ri].components.splice(ci,1); this.render(); }); // empty repeater is allowed
+    this.drag.attach(el);
+    return el;
+  }
+  /* Drop "empty" components (no title and no note). Empty REPEATERS are kept on purpose
+     — you can leave one as a placeholder to fill in later. */
+  _prune(){
+    this.draft.repeaters.forEach(r=>{ r.components=r.components.filter(c=>(c.title||"").trim() || (c.description||"").trim()); });
+  }
+  /* auto-save: leaving commits. A pristine, untouched new plan is discarded as junk;
+     anything the user actually shaped (named it, added content, or added repeaters) is saved. */
+  commitAndExit(){
+    this._prune();
+    this.draft.name=(this.draft.name||"").trim();
+    const hasComp=this.draft.repeaters.some(r=>r.components.length>0);
+    const meaningful = hasComp || !!this.draft.name || this.draft.repeaters.length>1;
+    if(meaningful){ if(!this.draft.name) this.draft.name="Untitled plan"; this.repo.upsert(this.draft); }
+    else if(!this.isNew) this.repo.remove(this.draft.id);
+    this.onDone();
+  }
+  deletePlan(){ if(!this.isNew) this.repo.remove(this.draft.id); this.onDone(); }
+}
+
+/* ----- Drag controller: pointer-based reorder, works on touch + mouse ----- */
+class DragController{
+  constructor(editor){ this.editor=editor; this.active=null; }
+  attach(compEl){
+    const handle=compEl.querySelector(".drag-handle");
+    handle.addEventListener("pointerdown",e=>this._down(e,compEl));
+  }
+  _down(e,compEl){
+    e.preventDefault();
+    document.body.classList.add("dragging");
+    const ri=+compEl.dataset.ri, ci=+compEl.dataset.ci;
+    const ghost=document.createElement("div"); ghost.className="drag-ghost"; ghost.textContent=compEl.querySelector(".f-title").value||"Step";
+    document.body.appendChild(ghost);
+    const line=document.createElement("div"); line.className="drop-line";
+    compEl.classList.add("dragging");
+    this.active={ ri,ci,compEl,ghost,line, moveH:null, upH:null };
+    const move=ev=>this._move(ev); const up=ev=>this._up(ev);
+    this.active.moveH=move; this.active.upH=up;
+    window.addEventListener("pointermove",move); window.addEventListener("pointerup",up);
+    this._position(e.clientX,e.clientY);
+  }
+  _position(x,y){ const g=this.active.ghost; g.style.left=(x+12)+"px"; g.style.top=(y-10)+"px"; }
+  _move(e){
+    if(!this.active) return;
+    this._position(e.clientX,e.clientY);
+    // Auto-scroll when dragging near a viewport edge so off-screen repeaters
+    // are reachable (important on small / mobile screens).
+    const vh=window.innerHeight, edge=80;
+    if(e.clientY<edge) window.scrollBy(0,-14);
+    else if(e.clientY>vh-edge) window.scrollBy(0,14);
+    const el=document.elementFromPoint(e.clientX,e.clientY);
+    const target=el?.closest?.(".comp-list, .new-rep-zone");
+    if(!target){ this.active.line.remove(); return; }
+    if(target.classList.contains("new-rep-zone")){ target.classList.add("hot"); target.appendChild(this.active.line); return; }
+    document.querySelectorAll(".new-rep-zone.hot").forEach(z=>z.classList.remove("hot"));
+    const cards=[...target.querySelectorAll(".comp:not(.dragging)")];
+    let before=null;
+    for(const card of cards){ const r=card.getBoundingClientRect(); if(e.clientY < r.top + r.height/2){ before=card; break; } }
+    if(before) target.insertBefore(this.active.line, before); else target.appendChild(this.active.line);
+  }
+  _up(){
+    const a=this.active; if(!a) return;
+    window.removeEventListener("pointermove",a.moveH); window.removeEventListener("pointerup",a.upH);
+    document.body.classList.remove("dragging");
+    a.ghost.remove(); a.compEl.classList.remove("dragging");
+    const line=a.line, dest=line.parentElement, reps=this.editor.draft.repeaters;
+    if(dest && dest.classList.contains("comp-list")){
+      const targetRi=+dest.dataset.ri;
+      const siblings=[...dest.children].filter(ch=>ch.classList.contains("comp")||ch===line);
+      const targetIdx=siblings.indexOf(line);
+      const [moved]=reps[a.ri].components.splice(a.ci,1);
+      let insertAt=targetIdx; if(a.ri===targetRi && a.ci<targetIdx) insertAt--;
+      reps[targetRi].components.splice(Math.max(0,insertAt),0,moved);
+    } else if(dest && dest.classList.contains("new-rep-zone")){
+      const [moved]=reps[a.ri].components.splice(a.ci,1);          // dragged out → its own new repeater
+      reps.push(makeRepeater({ components:[moved] }));
+    }
+    // empty repeaters left behind are kept (placeholders to fill later)
+    line.remove(); this.active=null; this.editor.render();
+  }
+}
+
+/* ----- Runner ----- */
+class RunnerView{
+  constructor(runner,{onExit}){
+    this.runner=runner; this.onExit=onExit; this.el=$("#runner-view"); this.finished=false; this._wake=null;
+    $("#run-back").addEventListener("click",()=>{ if(!this.finished) this.runner.backward(); });
+    $("#run-forward").addEventListener("click",()=>{ if(!this.finished) this.runner.forward(); });
+    $("#run-playpause").addEventListener("click",()=>this._playpause());
+    $("#run-exit").addEventListener("click",()=>this.exit());
+    runner.on("component",(c,i,t)=>this.renderComponent(c,i,t));
+    runner.on("tick",(rem,comp,el)=>this._onTick(rem,comp,el));
+    runner.on("state",s=>this.renderState(s));
+    runner.on("finished",()=>this.renderFinished());
+    if(typeof document!=="undefined") document.addEventListener("visibilitychange",()=>{ if(!this.el.classList.contains("hidden") && document.visibilityState==="visible") this._acquireWake(); });
+  }
+  async open(){ this.finished=false; this.el.classList.remove("hidden"); $("#run-playpause").textContent="⏸"; this._computeTotals(); await this._acquireWake(); this.runner.start(); }
+  /* Pre-compute per-step start offsets + total time for the overall progress bar. */
+  _computeTotals(){
+    const steps=this.runner.steps||[];
+    this._offsets=[]; let acc=0; this._hasInf=false;
+    steps.forEach(s=>{ this._offsets.push(acc); if(s.infinite) this._hasInf=true; else acc+=s.duration||0; });
+    this._totalSec=acc;
+  }
+  _onTick(rem,comp,el){
+    $("#run-clock").textContent = comp&&comp.infinite ? formatClock(el) : formatClock(rem);
+    this._updateProgress(comp,el);
+  }
+  _updateProgress(comp,el){
+    const i=this.runner.index, total=this.runner.total;
+    if(this._hasInf || !this._totalSec){
+      const frac = total ? i/total : 0;
+      $("#run-prog").style.width=(frac*100).toFixed(1)+"%";
+      $("#run-elapsed").textContent=`Step ${Math.min(i+1,total)}/${total}`;
+      $("#run-remaining").textContent="∞";
+      return;
+    }
+    const curDone = comp && !comp.infinite ? Math.min(el/1000, comp.duration||0) : 0;
+    const done = Math.min(this._totalSec, (this._offsets[i]||0) + curDone);
+    $("#run-prog").style.width=(Math.max(0,Math.min(1, done/this._totalSec))*100).toFixed(1)+"%";
+    $("#run-elapsed").textContent=formatClock(done*1000);
+    $("#run-remaining").textContent="−"+formatClock((this._totalSec-done)*1000);
+  }
+  _playpause(){ if(this.finished){ this.finished=false; this.runner.start(); return; } this.runner.togglePause(); }
+  renderComponent(c,i,t){
+    this.finished=false;
+    this.el.style.background=`linear-gradient(160deg, ${c.color} 0%, ${shade(c.color,-55)} 100%)`;
+    $("#run-step").textContent=`Step ${i+1} of ${t}`;
+    $("#run-round").textContent = c.rounds>1 ? `Round ${c.round} / ${c.rounds}` : "";
+    $("#run-title").textContent=c.title||"Step";
+    const d=$("#run-desc"); d.textContent=c.description||""; d.style.display=c.description?"":"none";
+    $("#run-clock").textContent = c.infinite ? "0:00" : formatClock(c.duration*1000);
+    $("#run-hint").textContent = c.infinite ? "Tap ⏭ when you're done" : "";
+    $("#run-playpause").textContent="⏸";
+    this.renderDots(i,t);
+    this._updateProgress(c,0);
+  }
+  renderDots(active,total){ const box=$("#progress-dots"); box.innerHTML=""; for(let k=0;k<total;k++){ const d=document.createElement("div"); d.className="dot"+(k<active?" done":k===active?" active":""); box.appendChild(d); } }
+  renderState(s){ if(s==="paused") $("#run-playpause").textContent="▶"; else if(s==="running") $("#run-playpause").textContent="⏸"; }
+  renderFinished(){ this.finished=true; this.el.style.background=`linear-gradient(160deg, var(--ok) 0%, #0f5132 100%)`; $("#run-step").textContent="Complete"; $("#run-round").textContent=""; $("#run-title").textContent="All done 🎉"; $("#run-desc").style.display="none"; $("#run-hint").textContent=""; $("#run-clock").textContent="✓"; $("#run-playpause").textContent="↻"; $("#run-prog").style.width="100%"; if(!this._hasInf){ $("#run-elapsed").textContent=formatClock((this._totalSec||0)*1000); $("#run-remaining").textContent="−0:00"; } }
+  exit(){ this.runner.stop(); this._releaseWake(); this.el.classList.add("hidden"); this.onExit(); }
+  async _acquireWake(){ try{ if(navigator.wakeLock && !this._wake){ this._wake=await navigator.wakeLock.request("screen"); this._wake.addEventListener?.("release",()=>{ this._wake=null; }); } }catch(_){ } }
+  _releaseWake(){ try{ this._wake?.release(); }catch(_){ } this._wake=null; }
+}
+function shade(hex,percent){ if(!isValidHex(hex)) hex="#888888"; if(hex.length===4) hex="#"+[...hex.slice(1)].map(x=>x+x).join(""); const n=parseInt(hex.slice(1),16); let r=(n>>16)&255,g=(n>>8)&255,b=n&255; const t=percent<0?0:255,p=Math.abs(percent)/100; r=Math.round((t-r)*p)+r; g=Math.round((t-g)*p)+g; b=Math.round((t-b)*p)+b; return `#${((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}`; }
+
+/* ----- App composition root ----- */
+class App{
+  constructor(){
+    this.storage=new StorageService();
+    this.repo=new PlanRepository(this.storage);
+    this.voice=new VoiceService();
+    this.sound=new SoundService();
+    this.timer=new TimerEngine();
+    this.runner=new PlanRunner(this.timer,this.voice,this.sound);
+    this.durDialog=new DurationDialog();
+    this.colorDialog=new ColorDialog(this.repo);
+    this.themeDialog=new ThemeDialog(id=>{ this.repo.updateSettings({theme:id}); this._applyTheme(); });
+    this.views={
+      library:new LibraryView(this.repo,{onNew:()=>this.showEditor(null), onEdit:id=>this.showEditor(id), onRun:id=>this.showRunner(id)}),
+      editor:new EditorView(this.repo,this.durDialog,this.colorDialog,{onDone:()=>this.showLibrary()}),
+      runner:new RunnerView(this.runner,{onExit:()=>this.showLibrary()}),
+    };
+    this._bindChrome(); this._applyVoice(); this._applyTheme(); this.storage.requestPersistence(); this.showLibrary();
+  }
+  _bindChrome(){
+    $("#export-btn").addEventListener("click",()=>this.exportConfig());
+    $("#import-btn").addEventListener("click",()=>$("#import-file").click());
+    $("#import-file").addEventListener("change",e=>this.importConfig(e));
+    $("#voice-seg").addEventListener("click",e=>{ const m=e.target.closest("button")?.dataset.mode; if(!m)return; this.voice.setMode(m); this.repo.updateSettings({voiceMode:m}); this._applyVoice(); });
+    $("#theme-btn").addEventListener("click",()=>this.themeDialog.open(document.documentElement.dataset.theme));
+  }
+  _applyVoice(){ const m=this.repo.settings.voiceMode; this.voice.setMode(m); this.sound.setEnabled(m!=="off"); $("#voice-seg").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===m))); }
+  _applyTheme(){ const pref=this.repo.settings.theme; const resolved=(pref && THEME_IDS.includes(pref)) ? pref : ((typeof matchMedia!=="undefined"&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark"); document.documentElement.dataset.theme=resolved; }
+  showLibrary(){ $("#library-view").classList.remove("hidden"); $("#editor-view").classList.add("hidden"); this.views.library.render(); }
+  showEditor(id){ this.views.editor.open(id); $("#library-view").classList.add("hidden"); $("#editor-view").classList.remove("hidden"); }
+  showRunner(id){ const p=this.repo.getPlan(id); if(!p)return; const steps=expandPlan(p); if(!steps.length){ toast("Add a step to this plan first."); return; } this.runner.load(p); this.views.runner.open(); }
+  exportConfig(){ const blob=new Blob([this.repo.exportConfig()],{type:"application/json"}); const url=URL.createObjectURL(blob); const a=document.createElement("a"); a.href=url; a.download="better-timer-config.json"; a.click(); URL.revokeObjectURL(url); toast("Exported."); }
+  importConfig(e){ const f=e.target.files?.[0]; if(!f)return; const r=new FileReader(); r.onload=()=>{ try{ this.repo.replaceConfig(JSON.parse(r.result)); this._applyVoice(); this._applyTheme(); this.showLibrary(); toast("Imported."); }catch(err){ toast("Import failed: "+err.message); } e.target.value=""; }; r.readAsText(f); }
+}
+window.addEventListener("DOMContentLoaded",()=>{ window.app=new App(); });
+} // end if(document)
+
+/* ---- Expose pure logic for tests (browser + headless) ---- */
+if(typeof window!=="undefined"){
+  window.BT={ EventEmitter, StorageService, PlanRepository, VoiceService, TimerEngine, PlanRunner,
+    makeComponent, makeRepeater, makePlan, migratePlan, expandPlan, planTotals, planColors,
+    formatClock, formatDurationLabel, hmsToSeconds, secondsToHMS, isValidHex, estimateSpeechMs, DEFAULT_COLORS, THEMES };
+  window.BT_PHRASES = PHRASES; // raw banks, for phrasing-coherence tests
+}
+</script>
+</body>
+</html>

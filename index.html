@@ -120,8 +120,8 @@
   .repeater-head .spacer{ flex:1; }
   .skip-last{ display:inline-flex; align-items:center; gap:6px; font-size:.74rem; color:var(--muted); cursor:pointer; user-select:none; }
   .skip-last input{ width:16px; height:16px; accent-color:var(--accent); }
-  .rep-up,.rep-down,.rep-del{ background:transparent; border:none; color:var(--muted); font-size:.95rem; padding:8px; border-radius:8px; }
-  .rep-up:hover,.rep-down:hover{ color:var(--accent); }
+  .rep-up,.rep-down,.rep-dup,.rep-del{ background:transparent; border:none; color:var(--muted); font-size:.95rem; padding:8px; border-radius:8px; }
+  .rep-up:hover,.rep-down:hover,.rep-dup:hover{ color:var(--accent); }
   .rep-del:hover{ color:var(--danger); }
   .new-rep-zone{ display:none; }
   body.dragging .new-rep-zone{ display:flex; align-items:center; justify-content:center; min-height:52px; margin:8px 0 2px; border:2px dashed var(--border); border-radius:12px; color:var(--muted); font-size:.82rem; font-weight:600; }
@@ -140,8 +140,10 @@
   .chip{ display:inline-flex; align-items:center; gap:6px; background:var(--surface); border:1px solid var(--border); border-radius:9px; padding:9px 12px; font-size:.85rem; font-weight:600; min-height:40px; }
   .chip:hover{ border-color:var(--accent); }
   .swatch-btn{ width:30px; height:30px; border-radius:8px; border:2px solid rgba(255,255,255,.25); flex:0 0 auto; }
-  .comp-del{ background:transparent; border:none; color:var(--muted); font-size:1rem; padding:8px; border-radius:8px; align-self:center; }
+  .comp-actions{ display:flex; flex-direction:column; align-self:center; }
+  .comp-del,.comp-dup{ background:transparent; border:none; color:var(--muted); font-size:1rem; padding:8px; border-radius:8px; }
   .comp-del:hover{ color:var(--danger); }
+  .comp-dup:hover{ color:var(--accent); }
   .drop-line{ height:3px; background:var(--accent); border-radius:2px; margin:2px 0; box-shadow:0 0 8px var(--accent); }
   .drag-ghost{ position:fixed; z-index:999; pointer-events:none; background:var(--surface-3); border:1px solid var(--accent); border-radius:10px; padding:10px 14px; font-weight:700; box-shadow:var(--shadow); opacity:.95; }
 
@@ -183,10 +185,10 @@
   #runner-view{ position:fixed; inset:0; display:flex; flex-direction:column; z-index:60; color:#fff; transition:background .5s; }
   .runner-top{ display:flex; padding:14px 16px; }
   .runner-top .spacer{ flex:1; }
-  .progress-dots{ display:flex; gap:5px; flex-wrap:wrap; justify-content:center; padding:0 16px; max-height:46px; overflow:hidden; }
-  .progress-dots .dot{ width:20px; height:5px; border-radius:3px; background:rgba(255,255,255,.28); }
-  .progress-dots .dot.done{ background:rgba(255,255,255,.6); }
-  .progress-dots .dot.active{ background:#fff; }
+  .step-progress{ display:flex; align-items:center; gap:10px; padding:0 18px; }
+  .step-bar{ flex:1; height:5px; border-radius:3px; background:rgba(255,255,255,.25); overflow:hidden; }
+  .step-bar-fill{ height:100%; width:0%; background:#fff; border-radius:3px; transition:width .3s; }
+  .step-count{ font-size:.74rem; opacity:.88; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .run-progress{ padding:12px 18px 0; }
   .run-bar{ height:6px; border-radius:3px; background:rgba(255,255,255,.22); overflow:hidden; }
   .run-bar-fill{ height:100%; width:0%; background:#fff; border-radius:3px; transition:width .2s linear; }
@@ -256,7 +258,7 @@
 <!-- RUNNER -->
 <section id="runner-view" class="hidden">
   <div class="runner-top"><button class="ctrl exit" id="run-exit" title="Stop &amp; exit">✕</button><div class="spacer"></div></div>
-  <div class="progress-dots" id="progress-dots"></div>
+  <div class="step-progress"><div class="step-bar"><div class="step-bar-fill" id="step-prog"></div></div><span class="step-count" id="step-count"></span></div>
   <div class="run-progress">
     <div class="run-bar"><div class="run-bar-fill" id="run-prog"></div></div>
     <div class="run-times"><span id="run-elapsed">0:00</span><span id="run-remaining">0:00</span></div>
@@ -777,12 +779,14 @@ class EditorView{
       <span class="spacer"></span>
       <button class="rep-up" title="Move repeater up">▲</button>
       <button class="rep-down" title="Move repeater down">▼</button>
+      <button class="rep-dup" title="Duplicate repeater">⧉</button>
       <button class="rep-del" title="Remove repeater">🗑</button>`;
     head.querySelector(".dec").addEventListener("click",()=>{ rep.count=Math.max(1,(rep.count||1)-1); this.render(); });
     head.querySelector(".inc").addEventListener("click",()=>{ rep.count=(rep.count||1)+1; this.render(); });
     const skip=head.querySelector(".skip-cb"); skip.checked=!!rep.skipLast; skip.addEventListener("change",e=>{ rep.skipLast=e.target.checked; });
     head.querySelector(".rep-up").addEventListener("click",()=>this._moveRepeater(ri,-1));
     head.querySelector(".rep-down").addEventListener("click",()=>this._moveRepeater(ri,1));
+    head.querySelector(".rep-dup").addEventListener("click",()=>{ const copy=JSON.parse(JSON.stringify(rep)); copy.id=uid(); copy.components.forEach(c=>c.id=uid()); this.draft.repeaters.splice(ri+1,0,copy); this.render(); });
     head.querySelector(".rep-del").addEventListener("click",()=>{ this.draft.repeaters.splice(ri,1); this.render(); }); // empty plan is fine; discarded only if nothing meaningful
     wrap.appendChild(head);
 
@@ -807,7 +811,10 @@ class EditorView{
         </div>
         <textarea class="f-desc" placeholder="Add a note for this step (optional)"></textarea>
       </div>
-      <button class="comp-del" title="Remove step">🗑</button>`;
+      <div class="comp-actions">
+        <button class="comp-dup" title="Duplicate step">⧉</button>
+        <button class="comp-del" title="Remove step">🗑</button>
+      </div>`;
     el.querySelector(".f-title").value=c.title;
     el.querySelector(".f-desc").value=c.description||"";
     el.querySelector(".f-title").addEventListener("input",e=>c.title=e.target.value);
@@ -815,6 +822,7 @@ class EditorView{
     el.querySelector(".dur-chip").addEventListener("click",()=>this.durDialog.open(c,({infinite,duration})=>{ c.infinite=infinite; c.duration=duration; el.querySelector(".dur-val").textContent=formatDurationLabel(c); this._renderTotal(); }));
     el.querySelector(".swatch-btn").addEventListener("click",()=>this.colorDialog.open(c,hex=>{ c.color=hex; el.style.borderLeftColor=hex; el.querySelector(".swatch-btn").style.background=hex; }));
     el.querySelector(".comp-del").addEventListener("click",()=>{ this.draft.repeaters[ri].components.splice(ci,1); this.render(); }); // empty repeater is allowed
+    el.querySelector(".comp-dup").addEventListener("click",()=>{ const copy=JSON.parse(JSON.stringify(c)); copy.id=uid(); this.draft.repeaters[ri].components.splice(ci+1,0,copy); this.render(); });
     this.drag.attach(el);
     return el;
   }
@@ -951,12 +959,12 @@ class RunnerView{
     $("#run-clock").textContent = c.infinite ? "0:00" : formatClock(c.duration*1000);
     $("#run-hint").textContent = c.infinite ? "Tap ⏭ when you're done" : "";
     $("#run-playpause").textContent="⏸";
-    this.renderDots(i,t);
+    this.renderStepProgress(i,t);
     this._updateProgress(c,0);
   }
-  renderDots(active,total){ const box=$("#progress-dots"); box.innerHTML=""; for(let k=0;k<total;k++){ const d=document.createElement("div"); d.className="dot"+(k<active?" done":k===active?" active":""); box.appendChild(d); } }
+  renderStepProgress(active,total){ $("#step-prog").style.width=(total?(active+1)/total*100:0).toFixed(1)+"%"; $("#step-count").textContent=total?`${active+1}/${total}`:""; }
   renderState(s){ if(s==="paused") $("#run-playpause").textContent="▶"; else if(s==="running") $("#run-playpause").textContent="⏸"; }
-  renderFinished(){ this.finished=true; this.el.style.background=`linear-gradient(160deg, var(--ok) 0%, #0f5132 100%)`; $("#run-step").textContent="Complete"; $("#run-round").textContent=""; $("#run-title").textContent="All done 🎉"; $("#run-desc").style.display="none"; $("#run-hint").textContent=""; $("#run-clock").textContent="✓"; $("#run-playpause").textContent="↻"; $("#run-prog").style.width="100%"; if(!this._hasInf){ $("#run-elapsed").textContent=formatClock((this._totalSec||0)*1000); $("#run-remaining").textContent="−0:00"; } }
+  renderFinished(){ this.finished=true; this.el.style.background=`linear-gradient(160deg, var(--ok) 0%, #0f5132 100%)`; $("#run-step").textContent="Complete"; $("#run-round").textContent=""; $("#run-title").textContent="All done 🎉"; $("#run-desc").style.display="none"; $("#run-hint").textContent=""; $("#run-clock").textContent="✓"; $("#run-playpause").textContent="↻"; $("#run-prog").style.width="100%"; const tt=this.runner.total; $("#step-prog").style.width="100%"; $("#step-count").textContent=tt?`${tt}/${tt}`:""; if(!this._hasInf){ $("#run-elapsed").textContent=formatClock((this._totalSec||0)*1000); $("#run-remaining").textContent="−0:00"; } }
   exit(){ this.runner.stop(); this._releaseWake(); this.el.classList.add("hidden"); this.onExit(); }
   async _acquireWake(){ try{ if(navigator.wakeLock && !this._wake){ this._wake=await navigator.wakeLock.request("screen"); this._wake.addEventListener?.("release",()=>{ this._wake=null; }); } }catch(_){ } }
   _releaseWake(){ try{ this._wake?.release(); }catch(_){ } this._wake=null; }
